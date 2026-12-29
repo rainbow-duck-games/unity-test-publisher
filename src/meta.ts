@@ -19,9 +19,25 @@ export class RunMeta extends Meta {
     passed = 0;
     skipped = 0;
     failed = 0;
+    private failOnSkippedTests = false;
 
     tests: TestMeta[] = [];
     suites: RunMeta[] = [];
+
+    setFailOnSkippedTests(enabled: boolean): void {
+        this.failOnSkippedTests = enabled;
+        for (const suite of this.suites) {
+            suite.setFailOnSkippedTests(enabled);
+        }
+    }
+
+    get failedOnSkippedTests(): boolean {
+        return this.failOnSkippedTests && this.skipped > 0;
+    }
+
+    private get hasFailed(): boolean {
+        return this.failed > 0 || this.failedOnSkippedTests;
+    }
 
     extractAnnotations(): Annotation[] {
         const result = [] as Annotation[];
@@ -59,6 +75,7 @@ export class RunMeta extends Meta {
         let target = this.suites.find(s => s.title === test.suite);
         if (target === undefined) {
             target = new RunMeta(test.suite);
+            target.failOnSkippedTests = this.failOnSkippedTests;
             this.suites.push(target);
         }
 
@@ -66,7 +83,7 @@ export class RunMeta extends Meta {
     }
 
     get summary(): string {
-        const result = this.failed > 0 ? 'Failed' : 'Passed';
+        const result = this.hasFailed ? 'Failed' : 'Passed';
         const sPart = this.skipped > 0 ? `, skipped: ${this.skipped}` : '';
         const fPart = this.failed > 0 ? `, failed: ${this.failed}` : '';
         const dPart = ` in ${timeHelper(this.duration)}`;
@@ -74,7 +91,7 @@ export class RunMeta extends Meta {
     }
 
     get mark(): string {
-        if (this.failed > 0) return '❌️';
+        if (this.hasFailed) return '❌️';
         else if (this.skipped === 0) return '✔️';
         return '⚠️';
     }

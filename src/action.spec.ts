@@ -67,6 +67,20 @@ describe('CheckAction', () => {
         expect(result).toBe(textModel);
     });
 
+    test('strict mode fails skipped suites but preserves test results', async () => {
+        const run = new RunMeta('Report');
+        const skipped = new TestMeta('Suite', 'Skipped test');
+        skipped.result = 'Skipped';
+        run.total = 1;
+        run.skipped = 1;
+        run.addTest(skipped);
+        run.setFailOnSkippedTests(true);
+
+        const text = await renderText([run]);
+        expect(text).toContain('Suite - 0/1, skipped: 1 - Failed');
+        expect(text).toContain('**Skipped test** - Skipped');
+    });
+
     test('renderSummary', async () => {
         const testA = new TestMeta('Suite A', 'Test A');
         testA.result = 'Failed';

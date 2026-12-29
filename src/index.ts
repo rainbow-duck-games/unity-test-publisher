@@ -18,11 +18,14 @@ async function run(): Promise<void> {
         });
 
         // Parse all reports
+        const failOnSkippedTests =
+            core.getInput('failOnSkippedTests') === 'true';
         const runs = [];
         for await (const path of globber.globGenerator()) {
             const filename = path.replace(workspace, '');
             core.startGroup(`Processing file ${filename}...`);
             const fileData = await parseReport(path, filename);
+            fileData.setFailOnSkippedTests(failOnSkippedTests);
             core.info(fileData.summary);
             runs.push(fileData);
             core.endGroup();
@@ -44,10 +47,13 @@ async function run(): Promise<void> {
             }
             return acc;
         }, new RunMeta(checkName));
+        summary.setFailOnSkippedTests(failOnSkippedTests);
 
         // Convert meta
         const conclusion =
-            summary.failed === 0 && (summary.total > 0 || !failIfNoTests)
+            summary.failed === 0 &&
+            !summary.failedOnSkippedTests &&
+            (summary.total > 0 || !failIfNoTests)
                 ? 'success'
                 : checkFailedStatus;
         core.info('=================');
@@ -76,6 +82,8 @@ async function run(): Promise<void> {
         const failOnFailed = core.getInput('failOnTestFailures') === 'true';
         if (failOnFailed && summary.failed > 0) {
             core.setFailed(`There were ${summary.failed} failed tests`);
+        } else if (summary.failedOnSkippedTests) {
+            core.setFailed(`There were ${summary.skipped} skipped tests`);
         }
     } catch (e) {
         core.setFailed(e as Error);
