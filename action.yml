@@ -31,6 +31,10 @@ inputs:
     description: 'fail run if there were test failures, default - `false`'
     required: false
     default: 'false'
+  failOnSkippedTests:
+    description: 'fail the action and use checkFailedStatus if any tests were skipped'
+    required: false
+    default: 'false'
   failIfNoTests:
     description: 'fail run if there were no test results found, default - `true`'
     required: false

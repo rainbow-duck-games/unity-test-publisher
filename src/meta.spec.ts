@@ -32,6 +32,26 @@ describe('SuiteMeta', () => {
         );
     });
 
+    test('skips fail a strict run without changing the test counts', () => {
+        const suite = new RunMeta('Test Suite');
+        suite.total = 3;
+        suite.passed = 1;
+        suite.skipped = 2;
+        suite.setFailOnSkippedTests(true);
+        expect(suite.summary).toBe(
+            '❌️ Test Suite - 1/3, skipped: 2 - Failed in 0.000s'
+        );
+        expect(suite.failed).toBe(0);
+    });
+
+    test('a strict run still passes when all tests pass', () => {
+        const suite = new RunMeta('Test Suite');
+        suite.total = 1;
+        suite.passed = 1;
+        suite.setFailOnSkippedTests(true);
+        expect(suite.summary).toBe('✔️ Test Suite - 1/1 - Passed in 0.000s');
+    });
+
     test('getSummary - Failed', () => {
         const suite = new RunMeta('Test Suite');
         suite.total = 6;

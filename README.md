@@ -70,4 +70,5 @@ Most of these options required for advanced setups far from the default ones.
 - `checkName` - check name for test reports. Change it if you use more than one publisher step, default - `Test Results`
 - `checkFailedStatus` - what status should be for failed check, default - `failure`, allowed values: `success`, `failure`, `neutral`, `cancelled`, `skipped`, `timed_out`, or `action_required`
 - `failOnTestFailures` - fail run if there were test failures, default - `false`
+- `failOnSkippedTests` - set to `true` to fail the action and use `checkFailedStatus` if any report contains skipped tests. This is independent of `failOnTestFailures` and defaults to `false`.
 - `failIfNoTests` - fail run if there were no test results found, default - `true`

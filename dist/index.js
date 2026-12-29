@@ -51748,8 +51748,21 @@ class RunMeta extends Meta {
     passed = 0;
     skipped = 0;
     failed = 0;
+    failOnSkippedTests = false;
     tests = [];
     suites = [];
+    setFailOnSkippedTests(enabled) {
+        this.failOnSkippedTests = enabled;
+        for (const suite of this.suites) {
+            suite.setFailOnSkippedTests(enabled);
+        }
+    }
+    get failedOnSkippedTests() {
+        return this.failOnSkippedTests && this.skipped > 0;
+    }
+    get hasFailed() {
+        return this.failed > 0 || this.failedOnSkippedTests;
+    }
     extractAnnotations() {
         const result = [];
         for (const suite of this.suites) {
@@ -51786,19 +51799,20 @@ class RunMeta extends Meta {
         let target = this.suites.find(s => s.title === test.suite);
         if (target === undefined) {
             target = new RunMeta(test.suite);
+            target.failOnSkippedTests = this.failOnSkippedTests;
             this.suites.push(target);
         }
         target.addTest(test);
     }
     get summary() {
-        const result = this.failed > 0 ? 'Failed' : 'Passed';
+        const result = this.hasFailed ? 'Failed' : 'Passed';
         const sPart = this.skipped > 0 ? `, skipped: ${this.skipped}` : '';
         const fPart = this.failed > 0 ? `, failed: ${this.failed}` : '';
         const dPart = ` in ${timeHelper(this.duration)}`;
         return `${this.mark} ${this.title} - ${this.passed}/${this.total}${sPart}${fPart} - ${result}${dPart}`;
     }
     get mark() {
-        if (this.failed > 0)
+        if (this.hasFailed)
             return '❌️';
         else if (this.skipped === 0)
             return '✔️';
@@ -51953,11 +51967,13 @@ async function run() {
             followSymbolicLinks: false,
         });
         // Parse all reports
+        const failOnSkippedTests = core.getInput('failOnSkippedTests') === 'true';
         const runs = [];
         for await (const path of globber.globGenerator()) {
             const filename = path.replace(workspace, '');
             core.startGroup(`Processing file ${filename}...`);
             const fileData = await parseReport(path, filename);
+            fileData.setFailOnSkippedTests(failOnSkippedTests);
             core.info(fileData.summary);
             runs.push(fileData);
             core.endGroup();
@@ -51977,8 +51993,11 @@ async function run() {
             }
             return acc;
         }, new RunMeta(checkName));
+        summary.setFailOnSkippedTests(failOnSkippedTests);
         // Convert meta
-        const conclusion = summary.failed === 0 && (summary.total > 0 || !failIfNoTests)
+        const conclusion = summary.failed === 0 &&
+            !summary.failedOnSkippedTests &&
+            (summary.total > 0 || !failIfNoTests)
             ? 'success'
             : checkFailedStatus;
         core.info('=================');
@@ -51997,6 +52016,9 @@ async function run() {
         const failOnFailed = core.getInput('failOnTestFailures') === 'true';
         if (failOnFailed && summary.failed > 0) {
             core.setFailed(`There were ${summary.failed} failed tests`);
+        }
+        else if (summary.failedOnSkippedTests) {
+            core.setFailed(`There were ${summary.skipped} skipped tests`);
         }
     }
     catch (e) {
